@@ -78,10 +78,10 @@ def main():
         panel = plugin / "Panel.qml"
         qml = panel.read_text()
         qml = qml.replace('  manageIpc: false', '  manageIpc: false\n  readonly property var qaPopupContent: popup.loadedContent', 1)
-        marker = "Component.onCompleted: root.refresh()"
+        marker = "Component.onCompleted: root.loadWeather()"
         if marker not in qml:
             raise RuntimeError("Panel completion hook changed; review smoke harness")
-        qml = qml.replace(marker, "Component.onCompleted: { root.refresh(); popup.ensureContent() }", 1)
+        qml = qml.replace(marker, "Component.onCompleted: { root.loadWeather(); popup.ensureContent() }", 1)
         has_cards = (plugin / "WeatherCards.qml").exists()
         if has_cards:
             # Disposable hook: reach the real embedded editor inside lazy popup content.

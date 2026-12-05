@@ -55,6 +55,50 @@ class WeatherTests(unittest.TestCase):
         self.assertFalse(w.main(['load'])['auto_refresh'])
         self.assertTrue(w.main(['auto', 'on'])['auto_refresh'])
 
+    @patch.object(w.notifications, 'dispatch')
+    @patch.object(w, 'request', return_value=DATA)
+    def test_startup_with_auto_refresh_off_uses_only_cache(self, request, dispatch):
+        w.main(['auto', 'off'])
+        for mode in ([], ['primary-only']):
+            result = w.main(['load', *mode])
+            self.assertNotIn('data', result)
+            self.assertNotIn('error', result)
+            self.assertEqual(result['primary_city']['name'], 'Lyon')
+        request.assert_not_called()
+        dispatch.assert_not_called()
+
+        result = w.main(['load', 'manual'])
+        self.assertIn('data', result)
+        request.assert_called_once()
+        dispatch.assert_not_called()
+
+        request.reset_mock()
+        with patch.object(w.time, 'time', return_value=w.time.time() + 86400):
+            cached = w.main(['load', 'primary-only'])
+        self.assertTrue(cached['stale'])
+        self.assertIn('data', cached)
+        request.assert_not_called()
+
+    @patch.object(w, 'request', return_value=DATA)
+    def test_native_cache_only_overrides_backend_auto_on(self, request):
+        w.main(['auto', 'on'])
+        result = w.main(['load', 'cache-only'])
+        self.assertNotIn('data', result)
+        request.assert_not_called()
+
+    @patch.object(w, 'request', return_value=DATA)
+    def test_manual_bar_refresh_only_loads_primary_with_auto_off(self, request):
+        paris = {'name': 'Paris', 'latitude': 48.85, 'longitude': 2.35}
+        w.save_json(w.STATE / 'settings.json', {
+            'city': paris, 'primary_city': w.DEFAULT,
+            'cities': [paris, w.DEFAULT], 'auto_refresh': False,
+        })
+        result = w.main(['load', 'manual-primary-only'])
+        self.assertIn('data', result['primary'])
+        self.assertNotIn('data', result)
+        request.assert_called_once()
+        self.assertEqual(request.call_args.args[1]['latitude'], w.DEFAULT['latitude'])
+
     @patch.object(w, 'request', side_effect=OSError('offline'))
     def test_failed_selection_does_not_change_saved_city(self, request):
         w.save_json(w.STATE / 'settings.json', {'city': w.DEFAULT})

@@ -183,6 +183,17 @@ ShellRoot {
           check(nativeShell.writes===writesBeforeReload,"panel reload does not reseed or reset preferences")
           check(nativeShell.saved.customOption==="keep"&&nativeShell.saved.nested.preserve===17,"unknown native keys survive panel reload")
           preserved()
+          p.open()
+          advance(9);return
+        }
+        if(step===9) {
+          if(!settled())return
+          p.refresh()
+          advance(10);return
+        }
+        if(step===10) {
+          if(!settled())return
+          check(p.autoRefresh===false,"explicit refresh leaves automatic refresh off")
           console.warn("QA_NATIVE_PREFERENCES_PASS",checks)
           Qt.quit()
         }

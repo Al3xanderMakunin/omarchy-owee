@@ -86,7 +86,10 @@ Panel {
   MotionCoordinator { id: openingMotion; active: root.opened; openingSerial: root.openingSerial }
   onSettingsChanged: Qt.callLater(syncBackendPreferences)
   onUnitChanged: Qt.callLater(syncBackendPreferences)
-  onAutoRefreshChanged: Qt.callLater(syncBackendPreferences)
+  onAutoRefreshChanged: {
+    if (!autoRefresh && airWorker.running) airWorker.running = false
+    Qt.callLater(syncBackendPreferences)
+  }
   onResultChanged: { Qt.callLater(seedNativePreferences); Qt.callLater(syncBackendPreferences) }
 
   function canPersistNativePreferences() {
@@ -152,8 +155,10 @@ Panel {
   }
   function freshness() {
     if (loading) return "Updating…"
-    if (!result.updated) return "Waiting for data"
-    return result.stale===true ? "Offline · "+weatherFormats.instant(result.updated) : "Updated at "+weatherFormats.instant(result.updated)
+    if (!result.updated) return autoRefresh ? "Waiting for data" : "Refresh to load weather"
+    if (result.stale === true)
+      return (autoRefresh ? "Offline · " : "Cached · ") + weatherFormats.instant(result.updated)
+    return "Updated at " + weatherFormats.instant(result.updated)
   }
   function bulletin() {
     var probabilities=hourly ? hourly.precipitation_probability : null
@@ -215,9 +220,14 @@ Panel {
     worker.command = arg === undefined || arg === null ? ["python3", "-B", scriptPath, action] : ["python3", "-B", scriptPath, action, arg]
     worker.running = true
   }
-  function refresh() { run("load",opened?undefined:"primary-only") }
+  function loadWeather() {
+    run("load", !autoRefresh ? "cache-only" : opened ? undefined : "primary-only")
+  }
+  function refresh() {
+    run("load", opened ? "manual" : "manual-primary-only")
+  }
   function enrichVisibleCity() {
-    if(!opened || !result.city || !result.data || airWorker.running) return
+    if(!autoRefresh || !opened || !result.city || !result.data || airWorker.running) return
     if(airEnvelope.city_key===viewedKey && airEnvelope.updated && Date.now()/1000-airEnvelope.updated<3600) return
     airWorker.requestKey=viewedKey
     airWorker.command=["python3","-B",scriptPath,"air",JSON.stringify(result.city)]
@@ -360,8 +370,8 @@ Panel {
     }
   }
   Timer { id: searchDeadline; interval: 12000; onTriggered: {citySearchWorker.running=false;root.searchBusy=false;root.searchMessage="Search timed out. Please try again."} }
-  Component.onCompleted: root.refresh()
-  Timer { interval: 900000; running: root.autoRefresh; repeat: true; onTriggered: root.refresh() }
+  Component.onCompleted: root.loadWeather()
+  Timer { interval: 900000; running: root.autoRefresh; repeat: true; onTriggered: if (!worker.running) root.loadWeather() }
   Timer { interval: 60000; running: root.autoRefresh && root.notificationConfig.enabled === true && root.primaryWeather.stale !== true; repeat: true; onTriggered: root.run("notify") }
 
   KeyboardPanel {

@@ -67,15 +67,19 @@ def main():
                 or 'QA_FAIL' in result.stdout or 'ERROR' in result.stdout):
             raise SystemExit(1)
         actions = [row['action'] for row in trace if row['name'] == 'weather']
-        if actions.count('load') != 2 or any(action not in ('load', 'unit', 'auto', 'air') for action in actions):
+        if actions.count('load') != 3 or any(action not in ('load', 'unit', 'auto', 'air') for action in actions):
             raise SystemExit('QA_FAIL: preferences caused a reload or unexpected worker: ' + repr(actions))
         commands = [(row['action'], row.get('arg')) for row in trace if row['name'] == 'weather']
+        if [arg for action, arg in commands if action == 'load'] != ['primary-only', 'cache-only', 'manual']:
+            raise SystemExit('QA_FAIL: startup and explicit refresh commands are not distinct')
+        if any(action == 'air' for action, _ in commands[commands.index(('load', 'cache-only')):]):
+            raise SystemExit('QA_FAIL: opening the panel with automatic refresh off started air enrichment')
         for command in (('unit', 'F'), ('unit', 'C'), ('auto', 'on'), ('auto', 'off')):
             if command not in commands:
                 raise SystemExit('QA_FAIL: backend preference not synchronized: ' + repr(command))
         if actions.count('unit') != 5:
             raise SystemExit('QA_FAIL: preference failure retried automatically: ' + repr(actions))
-        print('QA_NATIVE_PREFERENCES_TRAFFIC_PASS: preferences use only local unit/auto actions; exactly two initial loads')
+        print('QA_NATIVE_PREFERENCES_TRAFFIC_PASS: cache-only reload with auto off; explicit refresh still works')
         print('QA_NATIVE_PREFERENCES_FAILURE_PASS: failed local preference write has one attempt, no retry loop')
 
 

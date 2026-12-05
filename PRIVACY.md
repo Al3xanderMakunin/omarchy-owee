@@ -13,9 +13,10 @@ RainViewer, ECCC GeoMet and OpenStreetMap receive the selected map area only
 after that map is enabled and visible. Closing or leaving its page stops map
 workers and playback. Radar coverage masks are downloaded alongside radar data.
 Weather for the bar refreshes every 15 minutes when automatic refresh is enabled.
-The viewed location is refreshed when needed; optional air/pollen has a one-hour
-cache and its own worker. Disabling automatic refresh pauses automatic rules;
-explicit user actions may still contact providers.
+With automatic refresh off, startup reads local weather data and opening the
+weather panel does not fetch air or pollen. The panel prompts you to refresh if
+there is no cached forecast. Explicit actions such as refreshing or selecting a
+city may still contact providers. Automatic notification checks are paused.
 
 Notifications stay local and are disabled initially. Summary and quiet-hour
 schedules use the desktop clock; forecast periods and maps use the selected

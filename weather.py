@@ -240,7 +240,12 @@ def weather_for(city, *, refresh=False, network=False, required=False):
                 return cached
             if required:
                 raise
-    return cached or {"city": city, "error": "Weather connection unavailable", "stale": True}
+    if cached:
+        return cached
+    result = {"city": city, "stale": True}
+    if network:
+        result["error"] = "Weather connection unavailable"
+    return result
 
 
 def main(args):
@@ -379,20 +384,26 @@ def main(args):
                      "cards": cards, "hidden_cards": hidden})
     if action != "load" or migrate_primary:
         storage.commit_settings(state_path, before_settings, settings)
+    auto_refresh = settings.get("auto_refresh", True) is not False
+    load_mode = args[1] if action == "load" and len(args) > 1 else None
+    manual = load_mode in ("manual", "manual-primary-only")
+    network_load = action == "load" and (manual or (auto_refresh and load_mode in (None, "primary-only")))
+    primary_only = load_mode in ("primary-only", "manual-primary-only")
     # At most two cities are refreshed, and never the same city twice.
     for target in (primary, city):
         key = city_key(target)
         if key not in resolved:
-            resolved[key] = weather_for(target, refresh=action == "load" and (len(args)<2 or args[1]!="primary-only" or key==city_key(primary)),
-                                       network=action in ("load", "select", "primary") and (action!="load" or len(args)<2 or args[1]!="primary-only" or key==city_key(primary)))
+            refresh = network_load and (not primary_only or key == city_key(primary))
+            network = refresh or (auto_refresh and action in ("select", "primary"))
+            resolved[key] = weather_for(target, refresh=refresh, network=network)
     primary_result = dict(resolved[city_key(primary)])
     primary_result["unit"] = unit
     result = dict(resolved[city_key(city)])
-    result.update({"unit": unit, "auto_refresh": settings.get("auto_refresh", True) is not False,
+    result.update({"unit": unit, "auto_refresh": auto_refresh,
                    "cities": cities, "cards": cards, "hidden_cards": hidden,
                    "notifications": notification_config, "primary_city": primary,
                    "primary": primary_result})
-    if action == "load" and result["auto_refresh"]:
+    if network_load and auto_refresh:
         result["notification_status"] = notifications.dispatch(primary_result, notification_config, STATE)
     return result
 

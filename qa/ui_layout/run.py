@@ -131,7 +131,7 @@ def prepare(base, plugin, output):
             '  readonly property var qaScope: popup.loadedContent\n'
             '  property var qaCards: null\n  property var qaRadar: null\n  property var qaForecast: null')
     panel = panel.replace("  manageIpc: false", hook, 1)
-    panel = panel.replace("Component.onCompleted: root.refresh()", "Component.onCompleted: { root.refresh(); popup.ensureContent() }", 1)
+    panel = panel.replace("Component.onCompleted: root.loadWeather()", "Component.onCompleted: { root.loadWeather(); popup.ensureContent() }", 1)
     panel = panel.replace("    open: root.opened", "    open: false", 1)
     panel = panel.replace("  KeyboardPanel {", "  LayoutPanel {", 1)
     (destination / "LayoutPanel.qml").write_text(CONTAINER)
